@@ -44,6 +44,11 @@ jobs:
       - name: Build Android arm64 APK
         working-directory: simple_live_app
         run: |
+          if grep -q "^dependency_overrides:" pubspec.yaml; then
+            sed -i '/^dependency_overrides:/a\  auto_orientation_v2: 2.4.6' pubspec.yaml
+          else
+            printf "\ndependency_overrides:\n  auto_orientation_v2: 2.4.6\n" >> pubspec.yaml
+          fi
           flutter pub get
           flutter build apk --release --target-platform android-arm64 --android-skip-build-dependency-validation
 
