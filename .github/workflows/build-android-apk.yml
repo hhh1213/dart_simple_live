@@ -1,0 +1,54 @@
+name: Build Simple Live Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate temporary signing key
+        run: |
+          KEYSTORE_PATH="${{ github.workspace }}/simple_live_app/android/app/upload-keystore.jks"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE_PATH" \
+            -storetype PKCS12 \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias upload \
+            -storepass simplelive123 \
+            -keypass simplelive123 \
+            -dname "CN=SimpleLive, OU=Dev, O=SimpleLive, L=CN, S=CN, C=CN"
+
+          cat <<EOF > simple_live_app/android/key.properties
+          storeFile=$KEYSTORE_PATH
+          storePassword=simplelive123
+          keyPassword=simplelive123
+          keyAlias=upload
+          EOF
+
+      - name: Build Android arm64 APK
+        working-directory: simple_live_app
+        run: |
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: simple-live-arm64-apk
+          path: simple_live_app/build/app/outputs/flutter-apk/*.apk
